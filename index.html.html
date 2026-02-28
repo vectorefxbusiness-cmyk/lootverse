@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Get Your Reward</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root { 
+            --bg: #020205; 
+            --gold: #FFD700; 
+            --gold-grad: linear-gradient(135deg, #bf953f, #fcf6ba, #aa771c);
+            --border: rgba(212, 175, 55, 0.35);
+        }
+
+        /* --- CLEAN GHOST UI --- */
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; border: none !important; outline: none !important; }
+        body { background: var(--bg); color: #fff; overflow-x: hidden; min-height: 100vh; }
+        header { display: none; }
+
+        .ambient { position: fixed; inset: 0; z-index: -1; background: radial-gradient(circle at 50% 50%, #1e1b4b 0%, #020205 100%); }
+
+        /* --- SIDE ASSETS --- */
+        .side-asset { position: fixed; width: clamp(140px, 20vw, 250px); z-index: 1; opacity: 0.8; pointer-events: none; filter: drop-shadow(0 0 30px rgba(255,215,0,0.3)); }
+        .asset-l { top: 20%; left: -60px; transform: rotate(-15deg); }
+        .asset-r { bottom: 20%; right: -60px; transform: rotate(15deg); }
+
+        /* --- PAGE 1 --- */
+        #page1 { height: 100vh; width: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px; z-index: 10; position: relative; }
+        .hero-h1 { font-family: 'Oswald'; font-size: clamp(2.4rem, 8vw, 4.2rem); letter-spacing: 2px; line-height: 1.1; margin-bottom: 50px; text-transform: uppercase; color: var(--gold); }
+        .btn-claim { background: var(--gold-grad); color: #000; padding: 22px 80px; border-radius: 4px; font-weight: 900; font-family: 'Oswald'; font-size: 18px; cursor: pointer; text-transform: uppercase; letter-spacing: 3px; box-shadow: 0 15px 45px rgba(184, 134, 11, 0.4); }
+
+        /* --- PAGE 2 --- */
+        #page2 { display: none; width: 100%; min-height: 100vh; padding: 60px 6% 60px; z-index: 10; position: relative; }
+        .task-container { max-width: 550px; margin: 40px auto 0; text-align: center; }
+        .task-h1 { font-family: 'Oswald'; font-size: clamp(1.8rem, 6vw, 2.5rem); letter-spacing: 2px; margin-bottom: 60px; text-transform: uppercase; color: #fff; line-height: 1.2; }
+        
+        .task-list { display: flex; flex-direction: column; gap: 20px; width: 100%; }
+        .task-card { 
+            display: flex !important; background: #000000 !important; border: 1.5px solid var(--border) !important; padding: 35px; border-radius: 12px; 
+            justify-content: space-between; align-items: center; 
+            cursor: pointer; text-decoration: none; color: inherit; transition: 0.3s;
+            position: relative; overflow: hidden;
+        }
+        .task-card:hover { border-color: var(--gold) !important; background: #080812 !important; }
+        
+        .task-info { display: flex; align-items: center; gap: 25px; }
+        .task-info i { font-size: 32px; width: 45px; text-align: center; }
+        .task-info b { font-family: 'Oswald'; font-weight: 700; font-size: 20px; letter-spacing: 1px; color: #FFFFFF; text-transform: uppercase; }
+
+        .check-dot { width: 34px; height: 34px; border: 2px solid #222 !important; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 14px; transition: 0.5s; color: transparent; }
+        .check-dot.active { background: #00FF66 !important; border-color: #fff !important; color: #000 !important; box-shadow: 0 0 20px #00FF66; }
+
+        /* --- FLASHING UNLOCK BUTTON --- */
+        @keyframes goldPulse { 0%, 100% { box-shadow: 0 0 15px var(--gold); border-color: var(--gold); } 50% { box-shadow: 0 0 50px var(--gold); border-color: #fff; } }
+        .btn-unlock { width: 100%; padding: 25px; background: #000; color: #222; border: 1.5px solid #111 !important; border-radius: 10px; font-weight: 900; font-family: 'Oswald'; text-transform: uppercase; letter-spacing: 4px; cursor: not-allowed; margin-top: 50px; transition: 0.5s; font-size: 18px; }
+        .btn-unlock.ready { background: #000; color: var(--gold); cursor: pointer; animation: goldPulse 1.5s infinite; border: 1.5px solid var(--gold) !important; }
+
+        /* --- REWARD WALL --- */
+        #reward-view { display: none; width: 100%; margin-top: 40px; animation: fadeInUp 0.8s ease; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .code-card { 
+            background: linear-gradient(145deg, #111, #000); border: 2.5px solid var(--gold) !important; padding: 45px 30px; 
+            border-radius: 20px; display: flex; flex-direction: column; 
+            align-items: center; gap: 25px; text-align: center;
+        }
+        .code-card b { font-family: 'Oswald'; font-size: 35px; color: var(--gold); letter-spacing: 4px; }
+        .btn-copy { background: #fff; color: #000; border: none !important; padding: 18px 50px; border-radius: 5px; font-weight: 900; cursor: pointer; font-family: 'Oswald'; text-transform: uppercase; width: 100%; }
+    </style>
+</head>
+<body>
+
+    <div class="ambient"></div>
+
+    <!-- PNG ASSETS -->
+    <img id="imgL" src="https://i.ibb.co/xSGQzQ1d/Picsart-26-02-28-10-19-28-867.png" class="side-asset asset-l">
+    <img id="imgR" src="https://i.ibb.co/xSGQzQ1d/Picsart-26-02-28-10-19-28-867.png" class="side-asset asset-r">
+
+    <!-- PAGE 1: LANDING -->
+    <div id="page1">
+        <h1 class="hero-h1">CLAIM YOUR<br>REDEEM CODE</h1>
+        <button class="btn-claim" onclick="switchToTasks()">CLAIM NOW</button>
+    </div>
+
+    <!-- PAGE 2: TASKS -->
+    <div id="page2">
+        <div class="task-container">
+            <h1 class="task-h1">COMPLETE 3 TASK<br>TO GET CODE</h1>
+
+            <div class="task-list">
+                <a id="ytL" href="https://youtube.com/@7xvvxv?si=N-_bRrDIEac4SPK0" target="_blank" class="task-card" onclick="runVerify(1)">
+                    <div class="task-info">
+                        <i class="fab fa-youtube" style="color: #FF0000;"></i>
+                        <b id="txt1">SUBSCRIBE TO CHANNEL</b>
+                    </div>
+                    <div class="check-dot" id="box1"><i class="fas fa-check"></i></div>
+                </a>
+
+                <a id="igL" href="https://www.instagram.com/7xxvxv?igsh=MThjMWdxY241NDFvbg==" target="_blank" class="task-card" onclick="runVerify(2)">
+                    <div class="task-info">
+                        <i class="fab fa-instagram" style="color: #E1306C;"></i>
+                        <b id="txt2">FOLLOW ON INSTAGRAM</b>
+                    </div>
+                    <div class="check-dot" id="box2"><i class="fas fa-check"></i></div>
+                </a>
+
+                <a id="tgL" href="https://t.me/+b4s_bmXZ4Ow4NDll" target="_blank" class="task-card" onclick="runVerify(3)">
+                    <div class="task-info">
+                        <i class="fab fa-telegram" style="color: #0088cc;"></i>
+                        <b id="txt3">JOIN TELEGRAM CHANNEL</b>
+                    </div>
+                    <div class="check-dot" id="box3"><i class="fas fa-check"></i></div>
+                </a>
+
+                <button class="btn-unlock" id="unlockBtn" onclick="claimReward()">Unlock Code</button>
+
+                <div id="reward-wall">
+                    <div class="code-card">
+                        <b id="finalCode">GENERATING...</b>
+                        <button class="btn-copy" onclick="copy()">COPY REDEEM CODE</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 7 CODES INITIAL POOL ---
+        let codesPool = [
+            "9NPWOYYU9PRDCS3B", "3YGLWF4DCNGD1HLG", "42H87TLEMLXN2U2H", 
+            "ENOTROGOZFTOFGBW", "ED6F9CHALSAZAZA9", "8PNGNAJ7PY991UP4", "7220341W2VG7JA5A"
+        ];
+
+        // --- FIREBASE SYNC ---
+        const firebaseConfig = {
+          apiKey: "AIzaSyDaJrrsNXiK0SrUrH6YdtiPtc-IXVbqh6s",
+          authDomain: "tufan-ai-fb1f7.firebaseapp.com",
+          projectId: "tufan-ai-fb1f7",
+          storageBucket: "tufan-ai-fb1f7.firebasestorage.app",
+          messagingSenderId: "599354434724",
+          appId: "1:599354434724:web:41283e927324b4980c7231"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+
+        db.collection("redeem_system").doc("config").onSnapshot(doc => {
+            if(doc.exists) {
+                let d = doc.data();
+                if(d.yt) document.getElementById('ytL').href = d.yt;
+                if(d.ig) document.getElementById('igL').href = d.ig;
+                if(d.tg) document.getElementById('tgL').href = d.tg;
+                if(d.imgL) document.getElementById('imgL').src = d.imgL;
+                if(d.imgR) document.getElementById('imgR').src = d.imgR;
+                if(d.pool) codesPool = d.pool.split(',').map(c => c.trim());
+            }
+        });
+
+        // --- LOGIC ---
+        function switchToTasks() {
+            gsap.to("#page1", { opacity: 0, y: -50, duration: 0.5, onComplete: () => {
+                document.getElementById('page1').style.display = 'none';
+                document.getElementById('page2').style.display = 'block';
+                gsap.to("#page2", { opacity: 1, y: 0, duration: 0.6 });
+            }});
+        }
+
+        let doneCount = { 1: false, 2: false, 3: false };
+        function runVerify(id) {
+            if(doneCount[id]) return;
+            const txt = document.getElementById('txt' + id);
+            const box = document.getElementById('box' + id);
+            txt.innerText = "VERIFYING DATA...";
+            txt.style.color = "#FFD700";
+
+            setTimeout(() => {
+                doneCount[id] = true;
+                box.classList.add('active');
+                txt.innerText = "VERIFIED ✓";
+                txt.style.color = "#00FF66";
+                checkStatus();
+            }, 8000); 
+        }
+
+        function checkStatus() {
+            if(doneCount[1] && doneCount[2] && doneCount[3]) {
+                const btn = document.getElementById('unlockBtn');
+                btn.classList.add('ready');
+                btn.innerText = "UNLOCK CODE NOW";
+            }
+        }
+
+        function claimReward() {
+            if(!document.getElementById('unlockBtn').classList.contains('ready')) return;
+            document.getElementById('unlockBtn').style.display = 'none';
+            document.getElementById('reward-wall').style.display = 'block';
+            
+            const randomCode = codesPool[Math.floor(Math.random() * codesPool.length)];
+            document.getElementById('finalCode').innerText = randomCode;
+        }
+
+        function copy() {
+            const val = document.getElementById('finalCode').innerText;
+            navigator.clipboard.writeText(val);
+            alert("Code Copied!");
+        }
+
+        gsap.to(".asset-l", { y: 30, duration: 4, repeat: -1, yoyo: true, ease: "sine.inOut" });
+        gsap.to(".asset-r", { y: -30, duration: 5, repeat: -1, yoyo: true, ease: "sine.inOut" });
+    </script>
+</body>
+</html>
